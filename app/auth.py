@@ -45,6 +45,7 @@ PERMISOS = {
     "inventario_ver": TODOS,            # solo lectura
     # Gestión: Admin y Super Admin
     "inventario_editar": ADMINS,
+    "equipo_baja": ADMINS,              # dar de baja un equipo (ya no vuelve a salir a ruta)
     "bitacora": ADMINS,                 # incluye exportar a Excel
     "historial": ADMINS,
     "etiquetas": ADMINS,

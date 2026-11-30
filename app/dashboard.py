@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from . import alertas, auditoria
-from .auth import requiere_permiso
+from .auth import puede, requiere_permiso
 from .db import get_db
 
 bp = Blueprint("dashboard", __name__, url_prefix="/dashboard")
@@ -64,7 +64,7 @@ def ver():
     ).fetchall()
 
     etiquetas, salidas, retornos = _historial_movimientos(db)
-    alertas_activas = alertas.calcular(db)
+    alertas_activas = alertas.calcular(db, incluir_respaldo=puede("datos"))
 
     return render_template(
         "dashboard/ver.html",

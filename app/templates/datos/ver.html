@@ -30,7 +30,7 @@
 
 <div class="tarjeta">
   <h2>Respaldos de la base</h2>
-  <p class="ayuda">El sistema respalda la base solo al arrancar y cada 6 horas (conserva los últimos 30). Descarga uno de vez en cuando y guárdalo <strong>fuera del servidor</strong>: es tu seguro si algo le pasa al volumen.</p>
+  <p class="ayuda">El sistema respalda la base al arrancar y cada 6 horas. Conserva los 30 más recientes y, además, el último de cada día durante 90 días (y los de "antes de restaurar/reiniciar"). Descarga uno de vez en cuando y guárdalo <strong>fuera del servidor</strong>: es tu seguro si algo le pasa al volumen.</p>
   <a class="boton" href="{{ url_for('datos.respaldo_ahora') }}">Descargar respaldo ahora</a>
   {% if respaldos %}
   <table style="margin-top:1rem;">

@@ -48,6 +48,14 @@
   </table>
   <p class="ayuda" style="margin:0.6rem 0 1rem;">{% if alertas.fuera|length > 10 %}Mostrando 10 de {{ alertas.fuera|length }}. {% endif %}<a href="{{ url_for('pendientes.ver', solo='pendientes') }}">Ver todos los pendientes por ruta →</a></p>
   {% endif %}
+  {% if alertas.respaldo %}
+  <h3 style="font-size:1rem; margin:0.4rem 0;">Respaldo fuera del servidor</h3>
+  <p class="ayuda" style="margin:0 0 1rem;">
+    {% if alertas.respaldo.dias is none %}Todavía no has descargado ningún respaldo a tu equipo.{% else %}Hace {{ alertas.respaldo.dias }} días que no descargas un respaldo a tu equipo (último: {{ alertas.respaldo.ultimo }}).{% endif %}
+    Los respaldos automáticos viven en el mismo volumen que la base: guarda una copia fuera de Railway.
+    <a href="{{ url_for('datos.respaldo_ahora') }}">Descargar respaldo ahora →</a>
+  </p>
+  {% endif %}
   {% if alertas.mantenimiento %}
   <h3 style="font-size:1rem; margin:0.4rem 0;">En reparación {{ alertas.dias_mantenimiento }} días o más ({{ alertas.mantenimiento|length }})</h3>
   <table>

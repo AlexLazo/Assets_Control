@@ -53,7 +53,7 @@ def ver():
     }
     lista = [
         {"nombre": r.name, "fecha": datetime.fromtimestamp(r.stat().st_mtime).strftime("%d/%m/%Y %H:%M"), "mb": round(r.stat().st_size / 1_048_576, 2)}
-        for r in respaldos.listar(current_app)[:15]
+        for r in respaldos.listar(current_app)[:40]
     ]
     usuarios = db.execute("SELECT id, nombre FROM usuarios WHERE activo = 1 ORDER BY nombre").fetchall()
     reinicios = db.execute(
@@ -145,6 +145,9 @@ def respaldo_descargar(nombre):
     archivo = respaldos.carpeta(current_app) / Path(nombre).name
     if not archivo.exists() or not archivo.name.startswith(respaldos.PREFIJO) or archivo.suffix != ".db":
         abort(404)
+    db = get_db()
+    auditoria.registrar(db, "datos_respaldo", archivo.name, "Descargado a su equipo")
+    db.commit()
     return send_file(archivo, as_attachment=True, download_name=archivo.name)
 
 
