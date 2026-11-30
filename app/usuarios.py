@@ -1,10 +1,10 @@
 import sqlite3
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, make_response, redirect, render_template, request, url_for
 from flask_login import current_user
 from werkzeug.security import generate_password_hash
 
-from . import auditoria
+from . import auditoria, lote
 from .auth import BASICOS, ROLES, USUARIO_AYUDA, USUARIO_RE, error_password, requiere_permiso
 from .db import get_db
 
@@ -100,6 +100,96 @@ def nuevo():
         return redirect(url_for("usuarios.listado"))
 
     return render_template("usuarios/nuevo.html", usuario="", nombre="", rol="supervisor", roles_asignables=asignables)
+
+
+# ------------------------------------------------------------ altas en lote
+
+def _filas_vista_previa(db, nombres: list[str], rol_defecto: str) -> list[dict]:
+    """De la lista de nombres a filas editables: nombre limpio, usuario sugerido y,
+    si algo impide crearlo, el motivo (la fila queda sin marcar)."""
+    ocupados = {f["usuario"].lower() for f in db.execute("SELECT usuario FROM usuarios WHERE usuario IS NOT NULL")}
+    nombres_existentes = {f["nombre"].casefold() for f in db.execute("SELECT nombre FROM usuarios")}
+    vistos: set[str] = set()
+    filas = []
+    for crudo in nombres:
+        nombre = lote.normalizar_nombre(crudo)
+        problema = None
+        if nombre.casefold() in nombres_existentes:
+            problema = "Ya existe una persona con ese nombre."
+        elif nombre.casefold() in vistos:
+            problema = "Está repetido en tu lista."
+        usuario = lote.sugerir_usuario(nombre, ocupados)
+        if problema is None:
+            vistos.add(nombre.casefold())
+            ocupados.add(usuario.lower())
+        filas.append({"nombre": nombre, "usuario": usuario, "rol": rol_defecto, "problema": problema, "incluir": problema is None})
+    return filas
+
+
+@bp.route("/lote", methods=["GET", "POST"])
+@requiere_permiso("usuarios")
+def lote_nuevo():
+    """Paso 1: pegar la lista de nombres. Paso 2 (vista previa): corregir lo que haga falta.
+    No se crea nada hasta confirmar en `lote_crear`."""
+    asignables = _roles_asignables()
+    if request.method == "POST":
+        rol = request.form.get("rol") if request.form.get("rol") in asignables else asignables[0]
+        texto = request.form.get("nombres", "")
+        nombres = lote.partir_nombres(texto)
+        if not nombres:
+            flash("Escribe al menos un nombre (uno por renglón).", "error")
+            return render_template("usuarios/lote.html", texto=texto, rol=rol, roles_asignables=asignables, limite=lote.LIMITE_POR_LOTE)
+        if len(nombres) > lote.LIMITE_POR_LOTE:
+            flash(f"Son {len(nombres)} nombres; se procesan los primeros {lote.LIMITE_POR_LOTE}. Repite con el resto después.", "error")
+            nombres = nombres[: lote.LIMITE_POR_LOTE]
+        filas = _filas_vista_previa(get_db(), nombres, rol)
+        return render_template("usuarios/lote_vista.html", filas=filas, roles_asignables=asignables)
+    return render_template("usuarios/lote.html", texto="", rol="supervisor", roles_asignables=asignables, limite=lote.LIMITE_POR_LOTE)
+
+
+@bp.route("/lote/crear", methods=["POST"])
+@requiere_permiso("usuarios")
+def lote_crear():
+    """Crea las filas marcadas. Cada contraseña temporal se muestra UNA vez, en esta
+    misma respuesta: no se guarda en ningún lado (solo su cifrado) ni en la auditoría."""
+    db = get_db()
+    asignables = _roles_asignables()
+    nombres = request.form.getlist("nombre")
+    usuarios_ = request.form.getlist("usuario")
+    roles = request.form.getlist("rol")
+    if not (len(nombres) == len(usuarios_) == len(roles)) or len(nombres) > lote.LIMITE_POR_LOTE:
+        abort(400)
+    marcadas = set(request.form.getlist("incluir"))
+
+    nombres_existentes = {f["nombre"].casefold() for f in db.execute("SELECT nombre FROM usuarios")}
+    creados, fallidos = [], []
+    for i, (nombre, usuario, rol) in enumerate(zip(nombres, usuarios_, roles)):
+        if str(i) not in marcadas:
+            continue
+        nombre, usuario = " ".join(nombre.split()), usuario.strip()
+        if rol not in asignables:
+            error = "Tu rol no puede crear ese tipo de usuario."
+        elif nombre.casefold() in nombres_existentes:
+            error = "Ya existe una persona con ese nombre."
+        else:
+            error = _error_usuario(db, usuario, nombre)
+        if error:
+            fallidos.append({"nombre": nombre, "usuario": usuario, "motivo": error})
+            continue
+        password = lote.generar_password()
+        db.execute(
+            "INSERT INTO usuarios (nombre, usuario, password_hash, rol, debe_cambiar_password) VALUES (?, ?, ?, ?, 1)",
+            (nombre, usuario, generate_password_hash(password), rol),
+        )
+        auditoria.registrar(db, "usuario_crear", f"{usuario} ({nombre})", f"Rol: {ROLES[rol]} (alta en lote)")
+        nombres_existentes.add(nombre.casefold())
+        creados.append({"nombre": nombre, "usuario": usuario, "rol": ROLES[rol], "password": password})
+    db.commit()
+
+    respuesta = make_response(render_template("usuarios/lote_resultado.html", creados=creados, fallidos=fallidos, url=request.url_root))
+    respuesta.headers["Cache-Control"] = "no-store, max-age=0"      # que el navegador no guarde las contraseñas
+    respuesta.headers["Pragma"] = "no-cache"
+    return respuesta
 
 
 @bp.route("/<int:usuario_id>/editar", methods=["GET", "POST"])

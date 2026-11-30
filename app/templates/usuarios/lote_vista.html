@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Vista previa de usuarios{% endblock %}
+{% block contenido %}
+<h2>Vista previa</h2>
+<div class="tarjeta">
+  <p class="ayuda" style="margin-top:0;">Todavía <strong>no se ha creado nada</strong>. Revisa y corrige: puedes cambiar el usuario o el rol, o desmarcar a quien no quieras crear. Las contraseñas temporales se generan al crear y se muestran <strong>una sola vez</strong>.</p>
+  {% set marcados = filas|selectattr('incluir')|list|length %}
+  <form method="post" action="{{ url_for('usuarios.lote_crear') }}">
+    <table>
+      <thead><tr><th style="width:2rem;"><input type="checkbox" id="marcar-todos" checked style="margin:0; width:auto;" title="Marcar o desmarcar todos"></th><th>Nombre</th><th>Usuario para entrar</th><th>Rol</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for f in filas %}
+        <tr>
+          <td><input type="checkbox" class="fila" name="incluir" value="{{ loop.index0 }}" {% if f.incluir %}checked{% endif %} style="margin:0; width:auto;"></td>
+          <td><input type="text" name="nombre" value="{{ f.nombre }}" style="margin:0; min-width:14rem;"></td>
+          <td><input type="text" name="usuario" value="{{ f.usuario }}" autocapitalize="none" spellcheck="false" style="margin:0; min-width:11rem;"></td>
+          <td>
+            <select name="rol" style="margin:0; width:auto;">
+              {% for r in roles_asignables %}<option value="{{ r }}" {% if f.rol == r %}selected{% endif %}>{{ ROLES[r] }}</option>{% endfor %}
+            </select>
+          </td>
+          <td>{% if f.problema %}<span class="badge revision">{{ f.problema }}</span>{% else %}<span class="badge en_bodega">listo</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:1.25rem;">
+      <button type="submit" id="crear" onclick="return confirm('¿Crear ' + document.querySelectorAll('.fila:checked').length + ' usuario(s)?');">Crear los marcados (<span id="cuenta">{{ marcados }}</span>)</button>
+      <a class="boton secundario" href="{{ url_for('usuarios.lote_nuevo') }}">← Volver a la lista</a>
+    </div>
+  </form>
+</div>
+<script>
+  (function () {
+    var todos = document.getElementById('marcar-todos');
+    var cuenta = document.getElementById('cuenta');
+    function actualizar() { cuenta.textContent = document.querySelectorAll('.fila:checked').length; }
+    todos.addEventListener('change', function () { document.querySelectorAll('.fila').forEach(function (c) { c.checked = todos.checked; }); actualizar(); });
+    document.querySelectorAll('.fila').forEach(function (c) { c.addEventListener('change', actualizar); });
+  })();
+</script>
+{% endblock %}
