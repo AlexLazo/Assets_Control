@@ -89,7 +89,7 @@
         <td><a class="boton secundario" style="padding:0.3rem 0.6rem; font-size:0.85rem;" href="{{ url_for('inventario.editar', id_interno=e['id_interno']) }}">Editar</a></td>
         <td>
           <form method="post" action="{{ url_for('inventario.eliminar', id_interno=e['id_interno']) }}"
-                onsubmit="return confirm('¿Eliminar {{ e['id_interno'] }}? Solo funciona si nunca tuvo movimientos.');">
+                onsubmit='return confirm({{ ("¿Eliminar " ~ e["id_interno"] ~ "? Solo funciona si nunca tuvo movimientos.")|tojson }});'>
             <button type="submit" class="peligro" style="padding:0.3rem 0.6rem; font-size:0.85rem;">Eliminar</button>
           </form>
         </td>

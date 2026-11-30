@@ -116,6 +116,7 @@ def test_un_equipo_que_regresa_deja_de_alertar(admin, sql):
 
 
 def test_dashboard_y_menu_muestran_las_alertas(admin, sup, sql):
+    sql("INSERT INTO auditoria (usuario_nombre, accion) VALUES ('Admin Prueba', 'datos_respaldo')", commit=True)   # respaldo al día
     html = admin.get("/dashboard/").get_data(as_text=True)
     assert "Alertas (" not in html and 'class="nav-globo"' not in html           # sin alertas no hay ruido
     admin.post("/salida", data={"id_interno": "TEL-001"})

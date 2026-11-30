@@ -3,6 +3,7 @@ from flask_login import login_required
 from flask_login import current_user
 
 from . import alertas, auditoria
+from .auth import puede
 from .db import get_db
 
 bp = Blueprint("mantenimiento", __name__, url_prefix="/mantenimiento")
@@ -86,6 +87,9 @@ def regreso(mantenimiento_id):
     nuevo_estado = request.form.get("nuevo_estado", "activo")
     if nuevo_estado not in ("activo", "baja"):
         nuevo_estado = "activo"
+    if nuevo_estado == "baja" and not puede("equipo_baja"):
+        flash("Solo un Admin o Super Admin puede dar de baja un equipo. No se hizo ningún cambio.", "error")
+        return redirect(url_for("mantenimiento.ver"))
 
     db = get_db()
     mant = db.execute(
