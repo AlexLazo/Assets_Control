@@ -178,3 +178,12 @@ CREATE TABLE auditoria (
 CREATE INDEX idx_auditoria_fecha   ON auditoria(fecha);
 CREATE INDEX idx_auditoria_usuario ON auditoria(usuario_id);
 CREATE INDEX idx_auditoria_accion  ON auditoria(accion);
+
+-- Ajustes editables desde la app. cierre_modo: 'auto' (cierra el día solo a las 5 AM
+-- del día siguiente) o 'manual'. cierre_ultimo_dia: último día ya cerrado por el sistema.
+CREATE TABLE configuracion (
+    clave  TEXT PRIMARY KEY,
+    valor  TEXT NOT NULL
+);
+INSERT INTO configuracion (clave, valor) VALUES ('cierre_modo', 'auto');
+INSERT INTO configuracion (clave, valor) VALUES ('cierre_ultimo_dia', date('now','localtime','-1 day'));

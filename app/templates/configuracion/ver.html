@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Configuración{% endblock %}
+{% block contenido %}
+<h2>Configuración</h2>
+
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;">Cierre de día</h2>
+  <p class="ayuda">El cierre de día marca como <strong>incidencia</strong> los equipos que salieron a ruta y no regresaron. Elige cómo quieres que se haga.</p>
+  <form method="post" style="max-width:640px;">
+    {% for clave, texto in modos.items() %}
+    <label style="display:flex; gap:0.6rem; align-items:flex-start; color:var(--text); font-weight:500; margin-bottom:0.8rem; cursor:pointer;">
+      <input type="radio" name="cierre_modo" value="{{ clave }}" {% if modo == clave %}checked{% endif %} style="margin-top:0.3rem; width:auto;">
+      <span>{{ texto }}
+        {% if clave == 'auto' %}<br><span class="ayuda" style="margin:0;">Cada día a las {{ '%d:00'|format(hora) }} el sistema cierra el día anterior. Solo cuenta lo que salió ese día o antes, y no repite una incidencia que ya está abierta. Si la app estaba apagada a esa hora, lo hace al arrancar.</span>{% endif %}
+        {% if clave == 'manual' %}<br><span class="ayuda" style="margin:0;">Nadie cierra el día por ti: las incidencias solo aparecen cuando un Admin pulsa el botón en el Dashboard.</span>{% endif %}
+      </span>
+    </label>
+    {% endfor %}
+    <button type="submit">Guardar</button>
+  </form>
+  <p class="ayuda" style="margin:1rem 0 0;">El botón «Cerrar el día» del Dashboard sigue disponible en ambos modos.</p>
+</div>
+
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;">Último cierre automático</h2>
+  {% if ultimo %}
+  <p style="margin:0;">Día <strong>{{ ultimo['objetivo'] }}</strong>, ejecutado el {{ ultimo['fecha'] }}.<br><span class="ayuda" style="margin:0;">{{ ultimo['detalle'] }}</span></p>
+  {% else %}
+  <p class="ayuda" style="margin:0;">Todavía no se ha hecho ningún cierre automático{% if modo == 'auto' %}; el primero será {{ hora }}:00 AM de mañana (cierra el día de hoy){% endif %}.</p>
+  {% endif %}
+</div>
+{% endblock %}

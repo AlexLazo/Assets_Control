@@ -100,7 +100,14 @@
 {% if puede('cerrar_dia') %}
 <div class="tarjeta">
   <h2>Cerrar el día</h2>
-  <p class="ayuda">Al cerrar el día, cualquier equipo que siga marcado "en ruta" (sin importar desde cuándo) queda registrado como incidencia para revisar.</p>
+  {% if cierre_modo == 'auto' %}
+  <p class="ayuda"><span class="badge en_bodega">Automático</span> El sistema cierra el día solo, cada día a las {{ cierre_hora }}:00 AM (cierra el día anterior).
+    {% if cierre_ultimo %}Último: día {{ cierre_ultimo['objetivo'] }} — {{ cierre_ultimo['detalle'] }}.{% endif %}
+    También puedes cerrarlo ahora a mano.</p>
+  {% else %}
+  <p class="ayuda"><span class="badge en_ruta">Manual</span> Nadie cierra el día por ti: hazlo con este botón. Cualquier equipo que siga "en ruta" (sin importar desde cuándo) queda registrado como incidencia para revisar.</p>
+  {% endif %}
+  {% if puede('configuracion') %}<p class="ayuda" style="margin-top:-0.4rem;"><a href="{{ url_for('configuracion.ver') }}">Cambiar entre automático y manual →</a></p>{% endif %}
   <form method="post" action="{{ url_for('dashboard.cerrar_dia') }}"
         onsubmit="return confirm('¿Cerrar el día? Se marcará como incidencia cualquier equipo que siga en ruta.');">
     <button type="submit" class="peligro">Cerrar el día</button>

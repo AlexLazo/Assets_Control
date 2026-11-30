@@ -53,6 +53,7 @@ def app(tmp_path, monkeypatch):
     for var in ("RAILWAY_ENVIRONMENT", "PRODUCCION", "ADMIN_USUARIO", "ADMIN_PASSWORD", "ADMIN_FORZAR"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("CIERRE_AUTO_HILO", "0")     # las pruebas llaman al cierre a mano, sin reloj de fondo
     from app import auth, create_app
 
     auth._fallos.clear()

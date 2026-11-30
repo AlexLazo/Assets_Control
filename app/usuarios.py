@@ -199,6 +199,44 @@ def eliminar(usuario_id):
     return redirect(url_for("usuarios.listado"))
 
 
+@bp.route("/<int:usuario_id>/exigir-cambio", methods=["POST"])
+@requiere_permiso("usuarios")
+def exigir_cambio(usuario_id):
+    """Obliga a la persona a elegir una contraseña propia en su próximo ingreso
+    (o en su próxima pantalla, si ya tiene la sesión abierta). Su contraseña
+    actual NO cambia: sigue sirviendo hasta que la cambie."""
+    db = get_db()
+    u = _cargar_objetivo(db, usuario_id)
+    if u is None:
+        return redirect(url_for("usuarios.listado"))
+    if usuario_id == current_user.id:
+        flash("Tú ya estás dentro; cambia tu contraseña desde «Mi cuenta».", "error")
+        return redirect(url_for("usuarios.listado"))
+    db.execute("UPDATE usuarios SET debe_cambiar_password = 1 WHERE id = ?", (usuario_id,))
+    auditoria.registrar(db, "usuario_exigir_cambio", f"{u['usuario'] or u['nombre']} ({u['nombre']})")
+    db.commit()
+    flash(f"{u['nombre']} deberá elegir una contraseña nueva la próxima vez que use el sistema.")
+    return redirect(url_for("usuarios.listado"))
+
+
+@bp.route("/exigir-cambio-todos", methods=["POST"])
+@requiere_permiso("usuarios")
+def exigir_cambio_todos():
+    """Lo mismo, para todas las cuentas activas que puedes gestionar (menos la tuya)."""
+    db = get_db()
+    filas = db.execute(
+        "SELECT * FROM usuarios WHERE activo = 1 AND id != ? AND debe_cambiar_password = 0", (current_user.id,)
+    ).fetchall()
+    afectados = [f for f in filas if _puede_gestionar(f["rol"])]
+    for f in afectados:
+        db.execute("UPDATE usuarios SET debe_cambiar_password = 1 WHERE id = ?", (f["id"],))
+        auditoria.registrar(db, "usuario_exigir_cambio", f"{f['usuario'] or f['nombre']} ({f['nombre']})", "Exigido a todos a la vez")
+    db.commit()
+    flash(f"{len(afectados)} usuario(s) deberán elegir una contraseña nueva en su próximo ingreso." if afectados
+          else "No había usuarios pendientes: todos ya tienen que cambiarla o ya la cambiaron.")
+    return redirect(url_for("usuarios.listado"))
+
+
 @bp.route("/<int:usuario_id>/resetear-password", methods=["GET", "POST"])
 @requiere_permiso("usuarios")
 def resetear_password(usuario_id):
