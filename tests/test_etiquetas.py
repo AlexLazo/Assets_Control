@@ -22,6 +22,7 @@ def test_pdf_de_etiquetas_se_genera(admin):
 
 def test_etiquetas_inexistentes_y_permisos(admin, sup):
     assert admin.get("/admin/etiquetas/NOEXISTE.png").status_code == 404
-    assert admin.get("/admin/etiquetas/pdf?revision=1").status_code == 404      # ningún equipo coincide
+    r = admin.get("/admin/etiquetas/pdf?revision=1", follow_redirects=True)      # ningún equipo coincide: aviso, no una página 404
+    assert "No hay equipos que coincidan" in r.get_data(as_text=True)
     assert sup.get("/admin/etiquetas/pdf").status_code == 403
     assert sup.get("/admin/etiquetas/TEL-001.png").status_code == 403

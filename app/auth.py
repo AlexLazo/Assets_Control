@@ -147,12 +147,16 @@ def _limpiar_fallos(nombre: str) -> None:
         _fallos.pop(k, None)
 
 
-def _destino_seguro(destino: str | None) -> str:
-    """Solo se acepta una ruta interna: evita que un enlace con ?next= mande
-    al usuario a otro sitio después de iniciar sesión."""
+def destino_seguro(destino: str | None, defecto: str) -> str:
+    """Solo se acepta una ruta interna: evita que un enlace (?next=, un campo
+    oculto) mande al usuario a otro sitio."""
     if destino and destino.startswith("/") and not destino.startswith("//") and "\\" not in destino:
         return destino
-    return url_for("escaneo.salida")
+    return defecto
+
+
+def _destino_seguro(destino: str | None) -> str:
+    return destino_seguro(destino, url_for("escaneo.salida"))
 
 
 def _buscar_para_login(db, texto: str):

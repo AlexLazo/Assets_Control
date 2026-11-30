@@ -31,7 +31,8 @@ CREATE TABLE equipos (
     notas              TEXT,
     requiere_revision  BOOLEAN NOT NULL DEFAULT 0,
     ruta_asignada_id   INTEGER REFERENCES rutas(id),
-    fecha_alta         TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    fecha_alta         TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    etiqueta_impresa_en TEXT   -- cuándo se generó su etiqueta QR (NULL = equipo nuevo, sin etiqueta)
 );
 
 CREATE TABLE movimientos (

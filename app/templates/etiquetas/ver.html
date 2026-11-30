@@ -2,27 +2,126 @@
 {% block titulo %}Etiquetas QR{% endblock %}
 {% block contenido %}
 <h2>Etiquetas QR</h2>
-<p class="ayuda">Genera el PDF de etiquetas listo para imprimir en papel adhesivo. El QR codifica solo el ID interno del equipo (ej. IMP-047), así que reimprimir no depende de la IP del servidor.</p>
+<p class="ayuda">Genera el PDF de etiquetas listo para imprimir en papel adhesivo. El QR codifica solo el ID interno del equipo (ej. IMP-047), así que reimprimir no depende de la IP del servidor. El PDF se abre en una pestaña nueva: desde ahí lo imprimes o lo descargas.</p>
 <p class="ayuda"><strong>Medidas:</strong> las etiquetas de impresora son de <strong>9.5 cm × 4.5 cm</strong> (2 × 5 por hoja carta, con su número de serie). Las de teléfono son más chicas (3 × 8 por hoja). Cuando el PDF trae de los dos tipos, van en hojas separadas porque miden distinto. Al imprimir, elige <strong>tamaño real / 100 %</strong> (no "ajustar a la página") para que las medidas salgan exactas.</p>
 
-<div class="tarjeta">
+<div class="tarjeta" {% if c.nuevas %}style="border-color: var(--amber);"{% endif %}>
   <h2>Generar PDF</h2>
+  {% if c.nuevas %}
+  <p class="ayuda" style="margin-top:0;"><strong>{{ c.nuevas }} equipo(s) nuevo(s) sin etiqueta.</strong> Imprímelas aquí y quedarán marcadas como generadas.</p>
+  {% endif %}
   <div class="grid-botones">
-    <a class="boton" href="{{ url_for('etiquetas.pdf') }}">Todos los equipos ({{ total }})</a>
-    <a class="boton secundario" href="{{ url_for('etiquetas.pdf', tipo='telefono') }}">Solo teléfonos ({{ total_telefonos }})</a>
-    <a class="boton secundario" href="{{ url_for('etiquetas.pdf', tipo='impresora') }}">Solo impresoras ({{ total_impresoras }})</a>
-    <a class="boton secundario" href="{{ url_for('etiquetas.pdf', revision=1) }}">Solo pendientes de revisión</a>
+    {% if c.nuevas %}<a class="boton" target="_blank" href="{{ url_for('etiquetas.pdf', etiqueta='nuevas') }}" data-recargar>Solo los nuevos ({{ c.nuevas }})</a>{% endif %}
+    <a class="boton {{ 'secundario' if c.nuevas else '' }}" target="_blank" href="{{ url_for('etiquetas.pdf') }}" data-recargar>Todos los equipos ({{ c.total }})</a>
+    <a class="boton secundario" target="_blank" href="{{ url_for('etiquetas.pdf', tipo='telefono') }}" data-recargar>Solo teléfonos ({{ c.telefonos }})</a>
+    <a class="boton secundario" target="_blank" href="{{ url_for('etiquetas.pdf', tipo='impresora') }}" data-recargar>Solo impresoras ({{ c.impresoras }})</a>
+    <a class="boton secundario" target="_blank" href="{{ url_for('etiquetas.pdf', revision=1) }}" data-recargar>Solo pendientes de revisión</a>
   </div>
 </div>
 
 <div class="tarjeta">
-  <h2>Reimprimir una sola etiqueta</h2>
-  <p class="ayuda">Para cuando se pierde o se daña la etiqueta física de un equipo puntual.</p>
-  <form onsubmit="event.preventDefault(); const id = document.getElementById('id-una-etiqueta').value.trim().toUpperCase(); if (id) { document.getElementById('vista-una-etiqueta').src = '/admin/etiquetas/' + encodeURIComponent(id) + '.png?_=' + Date.now(); document.getElementById('vista-una-etiqueta').hidden = false; }">
-    <label for="id-una-etiqueta">ID interno</label>
-    <input type="text" id="id-una-etiqueta" placeholder="TEL-001">
-    <button type="submit">Ver QR</button>
+  <h2>Imprimir o reimprimir equipos concretos</h2>
+  <p class="ayuda">Para cuando se pierden o se dañan etiquetas físicas. Escribe uno o varios IDs (separados por coma, espacio o renglón; «tel-1» equivale a TEL-001), o búscalos y márcalos en la lista de abajo.</p>
+  <form method="post" action="{{ url_for('etiquetas.pdf') }}" target="_blank" data-recargar-form>
+    <input type="hidden" name="volver" value="{{ volver }}">
+    <label for="ids_texto">IDs</label>
+    <textarea id="ids_texto" name="ids_texto" rows="2" placeholder="TEL-001, TEL-014, IMP-047" style="width:100%; font-size:1.05rem; padding:0.65rem 0.8rem; background:var(--bg-card-soft); border:1px solid var(--border); color:var(--text); border-radius:10px; margin-bottom:0.75rem; font-family:inherit;">{{ ids_texto }}</textarea>
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+      <div>
+        <label for="inicio-ids" style="margin-bottom:0.2rem;">Empezar en la posición</label>
+        <input type="number" id="inicio-ids" name="inicio" min="1" value="1" style="width:7rem; margin-bottom:0;">
+      </div>
+      <button type="submit">Generar PDF</button>
+    </div>
+    <p class="ayuda" style="margin:0.6rem 0 0;">«Posición» sirve para reaprovechar una hoja adhesiva a la que ya le quitaste etiquetas: 1 = primera posición de la hoja; en teléfonos hay {{ por_hoja.telefono }} por hoja y en impresoras {{ por_hoja.impresora }}.</p>
   </form>
-  <img id="vista-una-etiqueta" hidden style="margin-top:1rem; background:white; padding:0.75rem; border-radius:10px; width:180px;">
 </div>
+
+<div class="tarjeta">
+  <h2>Buscar y marcar equipos</h2>
+  <form method="get" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; align-items:end;">
+    <div><label for="buscar">Buscar</label><input type="text" id="buscar" name="buscar" value="{{ filtros.buscar }}" placeholder="ID, serial, número o ruta" style="margin-bottom:0;"></div>
+    <div><label for="tipo">Tipo</label>
+      <select id="tipo" name="tipo" style="margin-bottom:0;">
+        <option value="">Todos</option>
+        <option value="telefono" {% if filtros.tipo == 'telefono' %}selected{% endif %}>Teléfonos</option>
+        <option value="impresora" {% if filtros.tipo == 'impresora' %}selected{% endif %}>Impresoras</option>
+      </select></div>
+    <div><label for="ruta">Ruta asignada</label><input type="text" id="ruta" name="ruta" value="{{ filtros.ruta }}" placeholder="DS0001" style="margin-bottom:0;"></div>
+    <div><label for="etiqueta">Etiqueta</label>
+      <select id="etiqueta" name="etiqueta" style="margin-bottom:0;">
+        <option value="">Todas</option>
+        <option value="nuevas" {% if filtros.etiqueta == 'nuevas' %}selected{% endif %}>Nuevos (sin etiqueta)</option>
+        <option value="generadas" {% if filtros.etiqueta == 'generadas' %}selected{% endif %}>Ya generada</option>
+      </select></div>
+    <div style="display:flex; gap:0.5rem; align-items:center;">
+      <label style="display:flex; gap:0.4rem; align-items:center; margin:0; white-space:nowrap;"><input type="checkbox" name="revision" value="1" {% if filtros.revision %}checked{% endif %} style="width:auto; margin:0;">Por revisar</label>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+      <button type="submit">Filtrar</button>
+      <a class="boton secundario" href="{{ url_for('etiquetas.ver') }}">Limpiar</a>
+    </div>
+  </form>
+</div>
+
+<div class="tarjeta">
+  <h2>Equipos ({{ pag.total }})</h2>
+  <form method="post" id="form-seleccion" target="_blank" style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:flex-end; margin-bottom:1rem;">
+    <input type="hidden" name="volver" value="{{ volver }}">
+    <div>
+      <label for="inicio-sel" style="margin-bottom:0.2rem;">Empezar en la posición</label>
+      <input type="number" id="inicio-sel" name="inicio" min="1" value="1" style="width:7rem; margin-bottom:0;">
+    </div>
+    <button type="submit" formaction="{{ url_for('etiquetas.pdf') }}" data-requiere-marcados data-recargar-form>PDF de los marcados (<span class="contador-marcados">0</span>)</button>
+    <button type="submit" class="secundario" formaction="{{ url_for('etiquetas.marcar') }}" formtarget="_self" name="estado" value="nuevas" data-requiere-marcados title="Útil si una etiqueta nunca se pegó: volverá a salir en «Solo los nuevos»">Marcar como sin etiqueta</button>
+    <button type="submit" class="secundario" formaction="{{ url_for('etiquetas.marcar') }}" formtarget="_self" name="estado" value="generadas" data-requiere-marcados>Marcar como ya generada</button>
+    {% if hay_filtro and pag.total %}
+    <a class="boton secundario" target="_blank" data-recargar href="{{ url_for('etiquetas.pdf', **request.args) }}">PDF de todos los que coinciden ({{ pag.total }})</a>
+    {% endif %}
+  </form>
+  <table>
+    <thead><tr>
+      <th style="width:2rem;"><input type="checkbox" id="marcar-todos" title="Marcar todos los de esta página" style="margin:0; width:auto;"></th>
+      <th>ID</th><th>Tipo</th><th>Ruta</th><th>Serial / Línea</th><th>Etiqueta</th>
+    </tr></thead>
+    <tbody>
+      {% for e in filas %}
+      <tr>
+        <td><input type="checkbox" class="marca-equipo" name="ids" value="{{ e['id_interno'] }}" form="form-seleccion" style="margin:0; width:auto;"></td>
+        <td><a href="{{ url_for('inventario.ficha', id_interno=e['id_interno']) }}">{{ e['id_interno'] }}</a>{% if e['requiere_revision'] %} <span class="badge revision">revisar</span>{% endif %}</td>
+        <td>{{ 'Teléfono' if e['tipo'] == 'telefono' else 'Impresora' }}</td>
+        <td>{{ e['ruta'] or '-' }}</td>
+        <td>{{ (e['serial_fabrica'] if e['tipo'] == 'impresora' else e['numero_telefono']) or '-' }}</td>
+        <td>{% if e['etiqueta_impresa_en'] %}<span class="ayuda" style="margin:0;">{{ e['etiqueta_impresa_en'][:10] }}</span>{% else %}<span class="badge en_ruta">nueva</span>{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="ayuda" style="margin:0;">Ningún equipo coincide con estos filtros.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "_paginacion.html" %}
+</div>
+
+<script>
+  (function () {
+    var todos = document.getElementById('marcar-todos');
+    var cajas = function () { return document.querySelectorAll('.marca-equipo'); };
+    var marcados = function () { return document.querySelectorAll('.marca-equipo:checked').length; };
+    function actualizar() { document.querySelectorAll('.contador-marcados').forEach(function (s) { s.textContent = marcados(); }); }
+    todos.addEventListener('change', function () { cajas().forEach(function (c) { c.checked = todos.checked; }); actualizar(); });
+    cajas().forEach(function (c) { c.addEventListener('change', actualizar); });
+    // Los botones que actúan sobre lo marcado no hacen nada sin marcas.
+    document.querySelectorAll('[data-requiere-marcados]').forEach(function (b) {
+      b.addEventListener('click', function (e) { if (!marcados()) { e.preventDefault(); alert('Marca al menos un equipo de la lista.'); } });
+    });
+    // Tras abrir un PDF en otra pestaña, esta se refresca sola para que las etiquetas
+    // recién generadas dejen de aparecer como «nuevas» (y se limpien las marcas).
+    function recargar() { setTimeout(function () { window.location.reload(); }, 1800); }
+    document.querySelectorAll('a[data-recargar]').forEach(function (a) { a.addEventListener('click', recargar); });
+    document.querySelectorAll('[data-recargar-form]').forEach(function (f) {
+      var form = f.form || f;
+      f.addEventListener(f.tagName === 'FORM' ? 'submit' : 'click', function (e) { if (!e.defaultPrevented) recargar(); });
+    });
+  })();
+</script>
 {% endblock %}

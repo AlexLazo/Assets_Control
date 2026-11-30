@@ -109,7 +109,15 @@ def _ajustar(texto: str, fuente: str, tamano: float, ancho_max: float) -> float:
     return tamano
 
 
-def _hoja_telefonos(c: canvas.Canvas, equipos: list) -> None:
+def _con_huecos(equipos: list, saltar: int, por_pagina: int) -> list:
+    """Deja `saltar` posiciones vacías (None) al inicio de la primera hoja, para
+    reutilizar una hoja adhesiva que ya tiene etiquetas usadas. Nunca más de una
+    hoja menos una posición."""
+    return [None] * max(0, min(saltar, por_pagina - 1)) + list(equipos)
+
+
+def _hoja_telefonos(c: canvas.Canvas, equipos: list, saltar: int = 0) -> None:
+    equipos = _con_huecos(equipos, saltar, TEL_COLUMNAS * TEL_FILAS)
     ancho_pagina, alto_pagina = letter
     ancho_celda = (ancho_pagina - 2 * MARGEN) / TEL_COLUMNAS
     alto_celda = (alto_pagina - 2 * MARGEN) / TEL_FILAS
@@ -121,6 +129,8 @@ def _hoja_telefonos(c: canvas.Canvas, equipos: list) -> None:
         if indice > 0 and pos == 0:
             c.showPage()
 
+        if equipo is None:
+            continue
         x0 = MARGEN + (pos % TEL_COLUMNAS) * ancho_celda
         y0 = alto_pagina - MARGEN - (pos // TEL_COLUMNAS + 1) * alto_celda
 
@@ -150,10 +160,11 @@ def formato_impresoras() -> tuple[int, int]:
     return int((ancho_pagina - 2 * MARGEN) // IMP_ANCHO), int((alto_pagina - 2 * MARGEN) // IMP_ALTO)
 
 
-def _hoja_impresoras(c: canvas.Canvas, equipos: list) -> None:
+def _hoja_impresoras(c: canvas.Canvas, equipos: list, saltar: int = 0) -> None:
     ancho_pagina, alto_pagina = letter
     columnas, filas = formato_impresoras()
     por_pagina = columnas * filas
+    equipos = _con_huecos(equipos, saltar, por_pagina)
     # La grilla queda centrada en la hoja; las etiquetas se tocan entre sí.
     izq = (ancho_pagina - columnas * IMP_ANCHO) / 2
     sup = (alto_pagina - filas * IMP_ALTO) / 2
@@ -164,6 +175,8 @@ def _hoja_impresoras(c: canvas.Canvas, equipos: list) -> None:
         if indice > 0 and pos == 0:
             c.showPage()
 
+        if equipo is None:
+            continue
         x0 = izq + (pos % columnas) * IMP_ANCHO
         y0 = alto_pagina - sup - (pos // columnas + 1) * IMP_ALTO
 
@@ -214,11 +227,14 @@ def paginas_necesarias(equipos: list) -> dict[str, int]:
     }
 
 
-def generar_pdf(equipos: list[sqlite3.Row], destino=None) -> None:
+def generar_pdf(equipos: list[sqlite3.Row], destino=None, saltar: int = 0) -> None:
     """`destino` puede ser una ruta de archivo o un objeto tipo-archivo
     (ej. io.BytesIO) -- reportlab acepta ambos, así la misma función sirve
     para el script de línea de comandos y para el endpoint web que arma el
-    PDF en memoria para descargar."""
+    PDF en memoria para descargar.
+
+    `saltar`: posiciones a dejar vacías al inicio de la primera hoja de CADA tipo
+    (para reaprovechar una hoja adhesiva ya usada)."""
     if destino is None:
         destino = str(SALIDA)
 
@@ -227,11 +243,11 @@ def generar_pdf(equipos: list[sqlite3.Row], destino=None) -> None:
 
     c = canvas.Canvas(destino, pagesize=letter)
     if telefonos:
-        _hoja_telefonos(c, telefonos)
+        _hoja_telefonos(c, telefonos, saltar)
     if telefonos and impresoras:
         c.showPage()
     if impresoras:
-        _hoja_impresoras(c, impresoras)
+        _hoja_impresoras(c, impresoras, saltar)
     c.save()
 
 

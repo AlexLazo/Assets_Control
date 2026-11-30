@@ -9,7 +9,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
 from . import auditoria
-from .auth import puede, requiere_permiso
+from .auth import destino_seguro, puede, requiere_permiso
 from .db import get_db
 from .migraciones import clave_supervisor
 from .paginacion import paginar
@@ -161,10 +161,7 @@ def exportar():
 
 def _volver() -> str:
     """A dónde regresar tras una acción: solo rutas internas del propio sitio."""
-    destino = request.form.get("volver", "")
-    if destino.startswith("/") and not destino.startswith("//") and "\\" not in destino:
-        return destino
-    return url_for("inventario.listado")
+    return destino_seguro(request.form.get("volver"), url_for("inventario.listado"))
 
 
 @bp.route("/asignar-ruta", methods=["POST"])
@@ -299,7 +296,7 @@ def nuevo():
         )
         auditoria.registrar(db, "equipo_crear", id_interno, f"Tipo: {tipo}")
         db.commit()
-        flash(f"Equipo {id_interno} creado. No olvides imprimirle su etiqueta QR en Admin → Etiquetas.")
+        flash(f"Equipo {id_interno} creado. No olvides imprimirle su etiqueta QR: Etiquetas → «Solo los nuevos» (o «Imprimir etiqueta» en su ficha).")
         return redirect(url_for("inventario.editar", id_interno=id_interno))
 
     rutas = db.execute("SELECT id, codigo FROM rutas WHERE activa = 1 ORDER BY codigo").fetchall()
