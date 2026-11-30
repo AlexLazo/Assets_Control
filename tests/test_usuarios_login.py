@@ -155,3 +155,64 @@ def test_acciones_de_usuarios_quedan_auditadas(admin, sql):
     assert acciones[-4:] == ["usuario_desactivar", "usuario_activar", "usuario_rol", "usuario_eliminar"]
     # el registro sobrevive al usuario eliminado, con su nombre copiado
     assert "AnaSup" in sql("SELECT objetivo FROM auditoria WHERE accion = 'usuario_eliminar'")[0]["objetivo"]
+
+
+# ---------------------------------------------------------------- exigir cambio de contraseña
+
+def _id(sql, usuario):
+    return sql("SELECT id FROM usuarios WHERE usuario = ?", (usuario,))[0]["id"]
+
+
+def _debe(sql, usuario):
+    return sql("SELECT debe_cambiar_password d FROM usuarios WHERE usuario = ?", (usuario,))[0]["d"]
+
+
+def test_exigir_cambio_no_toca_la_contrasena_pero_obliga_a_cambiarla(admin, app, entrar, sql):
+    ana = entrar("AnaSup")                                          # ya tiene la sesión abierta
+    assert ana.get("/dashboard/").status_code == 200
+    admin.post(f"/admin/usuarios/{_id(sql, 'AnaSup')}/exigir-cambio")
+    assert _debe(sql, "AnaSup") == 1
+    assert ana.get("/dashboard/").location.endswith("/cuenta")      # en su siguiente pantalla ya se lo piden
+    # su contraseña de hoy sigue sirviendo para entrar... y luego la cambia
+    nueva = app.test_client()
+    assert _login(nueva, "AnaSup").location.endswith("/cuenta")
+    r = nueva.post("/cuenta", data={"actual": CLAVE, "nueva": "miclavepropia1", "confirmar": "miclavepropia1"})
+    assert r.status_code == 302 and _debe(sql, "AnaSup") == 0
+    assert nueva.get("/dashboard/").status_code == 200
+    assert sql("SELECT objetivo FROM auditoria WHERE accion = 'usuario_exigir_cambio'")[0]["objetivo"].startswith("AnaSup")
+
+
+def test_exigir_cambio_a_uno_mismo_o_a_quien_no_se_gestiona(admin, entrar, sql):
+    assert "ya estás dentro" in admin.post(f"/admin/usuarios/{_id(sql, 'admin')}/exigir-cambio", follow_redirects=True).get_data(as_text=True)
+    assert _debe(sql, "admin") == 0
+    oscar = entrar("OscarAd")
+    assert oscar.post(f"/admin/usuarios/{_id(sql, 'admin')}/exigir-cambio").status_code == 403     # un Admin no gestiona al Super Admin
+    assert _debe(sql, "admin") == 0
+
+
+def test_solo_admins_exigen_cambios(sup, sql):
+    assert sup.post(f"/admin/usuarios/{_id(sql, 'AnaSup')}/exigir-cambio").status_code == 403
+    assert sup.post("/admin/usuarios/exigir-cambio-todos").status_code == 403
+    assert _debe(sql, "AnaSup") == 0
+
+
+def test_exigir_cambio_a_todos_como_super_admin(admin, sql):
+    sql("INSERT INTO usuarios (nombre, usuario, password_hash, activo) VALUES ('Inactivo', 'Inact', 'x', 0)", commit=True)
+    r = admin.post("/admin/usuarios/exigir-cambio-todos", follow_redirects=True)
+    assert "3 usuario(s)" in r.get_data(as_text=True)
+    assert [_debe(sql, u) for u in ("OscarAd", "BrianSup", "AnaSup")] == [1, 1, 1]
+    assert _debe(sql, "admin") == 0 and _debe(sql, "Inact") == 0          # ni yo, ni las cuentas desactivadas
+    assert "No había usuarios pendientes" in admin.post("/admin/usuarios/exigir-cambio-todos", follow_redirects=True).get_data(as_text=True)
+    assert sql("SELECT COUNT(*) n FROM auditoria WHERE accion = 'usuario_exigir_cambio'")[0]["n"] == 3
+
+
+def test_exigir_cambio_a_todos_como_admin_solo_alcanza_a_los_basicos(entrar, sql):
+    oscar = entrar("OscarAd")
+    oscar.post("/admin/usuarios/exigir-cambio-todos")
+    assert [_debe(sql, u) for u in ("BrianSup", "AnaSup")] == [1, 1]
+    assert _debe(sql, "admin") == 0 and _debe(sql, "OscarAd") == 0           # el Super Admin y yo, intactos
+
+
+def test_el_listado_ofrece_los_botones(admin):
+    html = admin.get("/admin/usuarios/").get_data(as_text=True)
+    assert "Exigir cambio de contraseña a todos" in html and "Exigir cambio</button>" in html

@@ -15,13 +15,14 @@ import os
 import re
 import sqlite3
 import unicodedata
+from datetime import date, timedelta
 from pathlib import Path
 
 from werkzeug.security import generate_password_hash
 
 SCHEMA = Path(__file__).resolve().parent / "schema.sql"
 
-VERSION_ACTUAL = 6
+VERSION_ACTUAL = 7
 
 
 def slug_usuario(texto: str) -> str:
@@ -64,6 +65,18 @@ def _v6_unificar_supervisores(con: sqlite3.Connection) -> None:
         destino = canonico[clave_supervisor(limpio)] if limpio else None
         if destino != original:
             con.execute("UPDATE rutas SET supervisor = ? WHERE supervisor = ?", (destino, original))
+    con.commit()
+
+
+def _v7_configuracion(con: sqlite3.Connection) -> None:
+    """v7: ajustes que un Admin cambia desde la app (hoy: cierre de día automático
+    o manual). `cierre_ultimo_dia` arranca en AYER para que el primer cierre
+    automático sea el de la próxima madrugada y no uno retroactivo."""
+    con.execute("CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
+    ayer = (date.today() - timedelta(days=1)).isoformat()
+    con.executemany(
+        "INSERT INTO configuracion (clave, valor) VALUES (?, ?)", [("cierre_modo", "auto"), ("cierre_ultimo_dia", ayer)]
+    )
     con.commit()
 
 
@@ -160,6 +173,7 @@ MIGRACIONES: list[tuple[int, object]] = [
         """,
     ),
     (6, _v6_unificar_supervisores),
+    (7, _v7_configuracion),
 ]
 
 TABLAS_BASE_V1 = {"equipos", "rutas", "usuarios", "movimientos", "incidencias", "mantenimientos", "conteos", "conteo_items"}

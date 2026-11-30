@@ -51,6 +51,7 @@ PERMISOS = {
     "etiquetas": ADMINS,
     "conteo_gestionar": ADMINS,         # iniciar, cerrar y ajustar un conteo
     "cerrar_dia": ADMINS,
+    "configuracion": ADMINS,            # elegir si el cierre de día es automático o manual
     "usuarios": ADMINS,                 # un Admin solo gestiona Supervisores y Facturadores
     # Solo Super Admin
     "datos": {"super_admin"},           # respaldos, restaurar, reiniciar, importar Excel

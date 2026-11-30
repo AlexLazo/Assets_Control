@@ -97,3 +97,20 @@ def test_admin_inicial_por_variables_de_entorno(tmp_path, monkeypatch):
     migraciones.asegurar_admin(ruta)
     fila = sqlite3.connect(ruta).execute("SELECT nombre, usuario, rol, debe_cambiar_password FROM usuarios").fetchone()
     assert fila == ("AdminInicial", "AdminInicial", "super_admin", 0)
+
+
+def test_v7_crea_la_configuracion_con_cierre_automatico_desde_manana(tmp_path):
+    from datetime import date, timedelta
+    ruta = tmp_path / "vieja.db"
+    _base_v3(ruta).close()
+    migraciones.actualizar(ruta)
+    cfg = dict(sqlite3.connect(ruta).execute("SELECT clave, valor FROM configuracion"))
+    assert cfg["cierre_modo"] == "auto"
+    assert cfg["cierre_ultimo_dia"] == (date.today() - timedelta(days=1)).isoformat()   # el primero NO es retroactivo
+
+
+def test_instalacion_nueva_tambien_trae_la_configuracion(tmp_path):
+    ruta = tmp_path / "nueva.db"
+    migraciones.actualizar(ruta)
+    cfg = dict(sqlite3.connect(ruta).execute("SELECT clave, valor FROM configuracion"))
+    assert cfg["cierre_modo"] == "auto" and cfg["cierre_ultimo_dia"]

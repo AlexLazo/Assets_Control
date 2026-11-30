@@ -7,7 +7,13 @@
     <p class="ayuda" style="margin:0;">
       {% if current_user.rol == 'super_admin' %}Como Super Admin puedes gestionar todos los roles.{% else %}Como Admin puedes gestionar Supervisores y Facturadores. Los Admin y Super Admin los gestiona un Super Admin.{% endif %}
     </p>
-    <a class="boton" href="{{ url_for('usuarios.nuevo') }}">+ Nuevo usuario</a>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <form method="post" action="{{ url_for('usuarios.exigir_cambio_todos') }}"
+            onsubmit="return confirm('¿Exigir una contraseña nueva a todos los usuarios activos (menos tú)? Seguirán entrando con la contraseña que tienen hoy, pero tendrán que cambiarla en su próximo ingreso.');">
+        <button type="submit" class="secundario">Exigir cambio de contraseña a todos</button>
+      </form>
+      <a class="boton" href="{{ url_for('usuarios.nuevo') }}">+ Nuevo usuario</a>
+    </div>
   </div>
 </div>
 
@@ -40,6 +46,11 @@
               <button type="submit" class="secundario" style="padding:0.3rem 0.6rem; font-size:0.85rem;">{{ 'Desactivar' if u['activo'] else 'Activar' }}</button>
             </form>
             <a class="boton secundario" style="padding:0.3rem 0.6rem; font-size:0.85rem;" href="{{ url_for('usuarios.editar', usuario_id=u['id']) }}">Editar</a>
+            {% if u['id'] != current_user.id and not u['debe_cambiar_password'] and u['activo'] %}
+            <form method="post" action="{{ url_for('usuarios.exigir_cambio', usuario_id=u['id']) }}">
+              <button type="submit" class="secundario" style="padding:0.3rem 0.6rem; font-size:0.85rem;" title="Tendrá que elegir una contraseña propia en su próximo ingreso">Exigir cambio</button>
+            </form>
+            {% endif %}
             <a class="boton secundario" style="padding:0.3rem 0.6rem; font-size:0.85rem;" href="{{ url_for('usuarios.resetear_password', usuario_id=u['id']) }}">Resetear contraseña</a>
             <form method="post" action="{{ url_for('usuarios.eliminar', usuario_id=u['id']) }}" onsubmit='return confirm({{ ("¿Eliminar a " ~ u["nombre"] ~ "?")|tojson }});'>
               <button type="submit" class="peligro" style="padding:0.3rem 0.6rem; font-size:0.85rem;">Eliminar</button>

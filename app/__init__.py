@@ -131,7 +131,7 @@ def create_app() -> Flask:
 
     app.context_processor(lambda: {"puede": auth.puede, "ROLES": auth.ROLES, "alertas_total": alertas.total_para_menu()})
 
-    from . import escaneo, dashboard, bitacora, inventario, usuarios, etiquetas, datos, historial, mantenimiento, conteo, pendientes, reinicio_dia
+    from . import escaneo, dashboard, bitacora, inventario, usuarios, etiquetas, datos, historial, mantenimiento, conteo, pendientes, reinicio_dia, configuracion, cierre
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(escaneo.bp)
@@ -146,6 +146,8 @@ def create_app() -> Flask:
     app.register_blueprint(conteo.bp)
     app.register_blueprint(pendientes.bp)
     app.register_blueprint(reinicio_dia.bp)
+    app.register_blueprint(configuracion.bp)
+    cierre.iniciar(app)   # reloj del cierre de día automático (5 AM)
 
     @app.route("/")
     def index():

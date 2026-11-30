@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from . import alertas, auditoria
+from . import alertas, auditoria, cierre
 from .auth import puede, requiere_permiso
 from .db import get_db
 
@@ -78,6 +78,9 @@ def ver():
         salidas=salidas,
         retornos=retornos,
         alertas=alertas_activas,
+        cierre_modo=cierre.modo(db),
+        cierre_hora=cierre.HORA_CIERRE,
+        cierre_ultimo=cierre.ultimo_automatico(db),
     )
 
 
@@ -86,29 +89,13 @@ def ver():
 def cerrar_dia():
     db = get_db()
     hoy = date.today().isoformat()
-
-    pendientes = db.execute(
-        """SELECT v.equipo_id AS equipo_id, v.ruta_actual_id AS ruta_id,
-                  (SELECT m.id FROM movimientos m
-                   WHERE m.equipo_id = v.equipo_id ORDER BY m.id DESC LIMIT 1) AS movimiento_id
-           FROM v_estado_actual v
-           JOIN equipos e ON e.id = v.equipo_id
-           WHERE v.ubicacion = 'en_ruta' AND e.estado = 'activo'"""
-    ).fetchall()
-
-    nuevas = 0
-    for fila in pendientes:
-        cur = db.execute(
-            """INSERT OR IGNORE INTO incidencias (equipo_id, ruta_id, salida_movimiento_id, fecha, operador_cierre_id)
-               VALUES (?, ?, ?, ?, ?)""",
-            (fila["equipo_id"], fila["ruta_id"], fila["movimiento_id"], hoy, current_user.id),
-        )
-        nuevas += cur.rowcount
-
-    auditoria.registrar(db, "dia_cerrar", hoy, f"{nuevas} incidencia(s) nueva(s); {len(pendientes)} equipo(s) seguían en ruta")
+    r = cierre.cerrar_dia(db, hoy, operador_id=current_user.id)
+    auditoria.registrar(db, "dia_cerrar", hoy, cierre.detalle(r))
     db.commit()
-    if nuevas:
-        flash(f"Cierre de día registrado: {nuevas} equipo(s) marcados como incidencia (no retornaron).", "error")
+    if r["nuevas"]:
+        flash(f"Cierre de día registrado: {r['nuevas']} equipo(s) marcados como incidencia (no retornaron).", "error")
+    elif r["ya_abiertas"]:
+        flash(f"Cierre de día registrado: sin incidencias nuevas ({r['ya_abiertas']} equipo(s) en ruta ya tienen una incidencia abierta).")
     else:
         flash("Cierre de día registrado: no hay equipos pendientes de retorno. Sin incidencias nuevas.")
     return redirect(url_for("dashboard.ver"))
