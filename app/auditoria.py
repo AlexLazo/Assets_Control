@@ -39,6 +39,8 @@ ACCIONES = {
     "conteo_iniciar": "Conteo iniciado",
     "conteo_cerrar": "Conteo cerrado",
     "conteo_ajustar": "Ajuste por conteo",
+    "etiquetas_pdf": "Etiquetas generadas",
+    "etiquetas_marcar": "Etiquetas marcadas",
     "datos_subir_excel": "Excel subido",
     "datos_catalogo": "Catálogo actualizado",
     "datos_respaldo": "Respaldo manual descargado",

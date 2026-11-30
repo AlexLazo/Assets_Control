@@ -22,7 +22,7 @@ from werkzeug.security import generate_password_hash
 
 SCHEMA = Path(__file__).resolve().parent / "schema.sql"
 
-VERSION_ACTUAL = 7
+VERSION_ACTUAL = 8
 
 
 def slug_usuario(texto: str) -> str:
@@ -77,6 +77,16 @@ def _v7_configuracion(con: sqlite3.Connection) -> None:
     con.executemany(
         "INSERT INTO configuracion (clave, valor) VALUES (?, ?)", [("cierre_modo", "auto"), ("cierre_ultimo_dia", ayer)]
     )
+    con.commit()
+
+
+def _v8_etiquetas(con: sqlite3.Connection) -> None:
+    """v8: recordar cuándo se generó la etiqueta QR de cada equipo, para poder
+    filtrar los NUEVOS (sin etiqueta). Los equipos que ya existen se dan por
+    etiquetados (ya están en uso y escaneándose); solo los que se agreguen
+    después aparecerán como nuevos."""
+    con.execute("ALTER TABLE equipos ADD COLUMN etiqueta_impresa_en TEXT")
+    con.execute("UPDATE equipos SET etiqueta_impresa_en = COALESCE(fecha_alta, datetime('now','localtime'))")
     con.commit()
 
 
@@ -174,6 +184,7 @@ MIGRACIONES: list[tuple[int, object]] = [
     ),
     (6, _v6_unificar_supervisores),
     (7, _v7_configuracion),
+    (8, _v8_etiquetas),
 ]
 
 TABLAS_BASE_V1 = {"equipos", "rutas", "usuarios", "movimientos", "incidencias", "mantenimientos", "conteos", "conteo_items"}
