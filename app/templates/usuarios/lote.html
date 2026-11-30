@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Crear varios usuarios{% endblock %}
+{% block contenido %}
+<h2>Crear varios usuarios</h2>
+<div class="tarjeta">
+  <p class="ayuda" style="margin-top:0;">Pega la lista de nombres, <strong>uno por renglón</strong> y en orden <em>Nombre Apellido</em> (puedes pegarla directo desde Excel). El sistema propone el usuario (<strong>primer nombre + último apellido</strong>: «Carlos Antonio Rincan» → <code>carlos.rincan</code>) y una contraseña temporal para cada uno. Antes de crear nada verás una vista previa para corregir.</p>
+  <form method="post" style="max-width:640px;">
+    <label for="nombres">Nombres (hasta {{ limite }})</label>
+    <textarea id="nombres" name="nombres" rows="10" placeholder="Carlos Rincan&#10;Carlos Antonio Rincan&#10;María de los Ángeles Pérez" autofocus
+      style="width:100%; font-size:1.05rem; padding:0.65rem 0.8rem; background:var(--bg-card-soft); border:1px solid var(--border); color:var(--text); border-radius:10px; margin-bottom:1rem; font-family:inherit;">{{ texto }}</textarea>
+
+    <label for="rol">Rol para todos (podrás cambiarlo fila por fila)</label>
+    <select id="rol" name="rol">
+      {% for r in roles_asignables %}<option value="{{ r }}" {% if rol == r %}selected{% endif %}>{{ ROLES[r] }}</option>{% endfor %}
+    </select>
+
+    <button type="submit">Ver vista previa</button>
+    <a class="boton secundario" href="{{ url_for('usuarios.listado') }}">Cancelar</a>
+  </form>
+</div>
+{% endblock %}
